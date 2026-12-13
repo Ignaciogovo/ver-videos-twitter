@@ -7,7 +7,7 @@ import urllib.request
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 def _parse_media(item):
@@ -38,7 +38,12 @@ def _fxtwitter_extract(twid):
     url = f"https://api.fxtwitter.com/status/{twid}"
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=15) as resp:
-        data = json.loads(resp.read())
+        # Límite de tamaño: una respuesta anómala de la API externa no debe
+        # poder agotar la memoria de la función serverless.
+        raw = resp.read(2 * 1024 * 1024 + 1)
+    if len(raw) > 2 * 1024 * 1024:
+        raise ValueError("Respuesta de FxTwitter demasiado grande")
+    data = json.loads(raw)
 
     if data.get("code") != 200:
         return None
@@ -125,7 +130,7 @@ app.add_middleware(
 
 
 class TweetRequest(BaseModel):
-    url: str
+    url: str = Field(max_length=2048)
 
 
 @app.get("/")
