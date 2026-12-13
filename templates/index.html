@@ -217,7 +217,10 @@ async function buscar(e) {
     if (!res.ok) throw new Error(data.detail || 'Error desconocido');
     render(data);
   } catch (err) {
-    result.innerHTML = `<div class="error">${err.message}</div>`;
+    const errDiv = document.createElement('div');
+    errDiv.className = 'error';
+    errDiv.textContent = err.message;
+    result.replaceChildren(errDiv);
   } finally {
     btn.disabled = false;
   }
@@ -239,17 +242,17 @@ function render(data) {
   for (const m of media) {
     html += '<div class="media-item">';
     if (m.type === 'video') {
-      html += `<video controls playsinline poster="${esc(m.thumbnail || '')}" preload="metadata" data-format="${esc(m.format || 'mp4')}">
-        <source src="${esc(m.url)}" type="video/mp4">
+      html += `<video controls playsinline poster="${esc(safeUrl(m.thumbnail || ''))}" preload="metadata" data-format="${esc(m.format || 'mp4')}">
+        <source src="${esc(safeUrl(m.url))}" type="video/mp4">
       </video>`;
       if (m.format === 'hls') {
         html += `<span class="download-btn disabled" title="Este video usa formato HLS y no se puede descargar directamente">Descarga no disponible (HLS)</span>`;
       } else {
-        html += `<button onclick="downloadFile('${esc(m.url)}', 'video.mp4')" class="download-btn">Descargar video</button>`;
+        html += `<button data-download-url="${esc(safeUrl(m.url))}" data-download-name="video.mp4" class="download-btn">Descargar video</button>`;
       }
     } else {
-      html += `<img src="${esc(m.url)}" alt="${esc(m.title || '')}" loading="lazy">`;
-      html += `<button onclick="downloadFile('${esc(m.url)}', 'imagen.jpg')" class="download-btn">Descargar imagen</button>`;
+      html += `<img src="${esc(safeUrl(m.url))}" alt="${esc(m.title || '')}" loading="lazy">`;
+      html += `<button data-download-url="${esc(safeUrl(m.url))}" data-download-name="imagen.jpg" class="download-btn">Descargar imagen</button>`;
     }
     html += '</div>';
   }
@@ -273,7 +276,7 @@ function renderTweet(tweet) {
   let h = `<div class="tweet-header">`;
   h += `<div class="tweet-avatar">${esc(initials)}</div>`;
   h += `<div>`;
-  if (tweet.author.url) h += `<a href="${esc(tweet.author.url)}" class="tweet-author-name" target="_blank" rel="noopener">${esc(tweet.author.name)}</a>`;
+  if (safeUrl(tweet.author.url)) h += `<a href="${esc(safeUrl(tweet.author.url))}" class="tweet-author-name" target="_blank" rel="noopener">${esc(tweet.author.name)}</a>`;
   else h += `<span class="tweet-author-name">${esc(tweet.author.name)}</span>`;
   if (tweet.author.handle) h += `<span class="tweet-author-handle">@${esc(tweet.author.handle)}</span>`;
   h += `</div></div>`;
@@ -282,17 +285,17 @@ function renderTweet(tweet) {
   if (tweet.media && tweet.media.length) {
     for (const m of tweet.media) {
       if (m.type === 'video') {
-        h += `<video controls playsinline poster="${esc(m.thumbnail || '')}" preload="metadata" data-format="${esc(m.format || 'mp4')}">
-          <source src="${esc(m.url)}" type="video/mp4">
+        h += `<video controls playsinline poster="${esc(safeUrl(m.thumbnail || ''))}" preload="metadata" data-format="${esc(m.format || 'mp4')}">
+          <source src="${esc(safeUrl(m.url))}" type="video/mp4">
         </video>`;
         if (m.format === 'hls') {
           h += `<span class="download-btn disabled" title="Este video usa formato HLS y no se puede descargar directamente">Descarga no disponible (HLS)</span>`;
         } else {
-          h += `<button onclick="downloadFile('${esc(m.url)}', 'video.mp4')" class="download-btn">Descargar video</button>`;
+          h += `<button data-download-url="${esc(safeUrl(m.url))}" data-download-name="video.mp4" class="download-btn">Descargar video</button>`;
         }
       } else {
-        h += `<img src="${esc(m.url)}" alt="" loading="lazy">`;
-        h += `<button onclick="downloadFile('${esc(m.url)}', 'imagen.jpg')" class="download-btn">Descargar imagen</button>`;
+        h += `<img src="${esc(safeUrl(m.url))}" alt="" loading="lazy">`;
+        h += `<button data-download-url="${esc(safeUrl(m.url))}" data-download-name="imagen.jpg" class="download-btn">Descargar imagen</button>`;
       }
     }
   }
@@ -306,10 +309,32 @@ function renderTweet(tweet) {
 }
 
 function esc(s) {
-  const d = document.createElement('div');
-  d.textContent = s || '';
-  return d.innerHTML;
+  // Escapa también comillas: los valores van dentro de atributos HTML.
+  return String(s ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 }
+
+function safeUrl(u) {
+  // Solo http(s): los datos vienen de FxTwitter (terceros) y no deben
+  // poder colar esquemas como javascript: en enlaces o medios.
+  try {
+    const parsed = new URL(u);
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') ? u : '';
+  } catch {
+    return '';
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-download-url]');
+  if (btn && btn.dataset.downloadUrl) {
+    downloadFile(btn.dataset.downloadUrl, btn.dataset.downloadName || 'descarga');
+  }
+});
 
 async function downloadFile(url, filename) {
   try {
