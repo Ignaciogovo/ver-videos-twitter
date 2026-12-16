@@ -15,7 +15,7 @@ Web para ver tweets de X/Twitter sin necesidad de iniciar sesión.
 
 ## Stack
 
-- **Backend**: FastAPI + yt-dlp
+- **Backend**: FastAPI + API de fxtwitter (`api.fxtwitter.com`, con `urllib` de la stdlib)
 - **Frontend**: HTML/CSS/JS vanilla
 - **Hosting**: Vercel
 
@@ -31,12 +31,21 @@ uvicorn app:app --reload
 
 Abre http://localhost:8000
 
+## Pruebas
+
+```bash
+python -m unittest -v
+```
+
+No necesitan red: simulan la respuesta de fxtwitter y cubren el parseo de
+media (foto, mp4, HLS), el tweet citado y los errores 400/404/422 de la API.
+
 ## Deploy en Vercel
 
 1. Push a GitHub
 2. Importar repo en [vercel.com/new](https://vercel.com/new)
 3. Vercel detecta FastAPI automáticamente
-4. Cada push a `main` redespliega
+4. Cada push a `master` redespliega
 
 ## Limitaciones
 
