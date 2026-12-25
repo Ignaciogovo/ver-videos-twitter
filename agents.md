@@ -23,6 +23,8 @@ ver-videos-twitter/
 ├── templates/
 │   └── index.html       # Frontend (HTML + CSS + JS inline)
 ├── requirements.txt     # fastapi
+├── test_app.py          # tests (unittest, sin red)
+├── LICENSE
 ├── .gitignore
 ├── README.md
 └── agents.md            # Este archivo
